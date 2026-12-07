@@ -31,3 +31,6 @@ yarn-debug.log*
 *.sqlite3
 
 docker-compose.yml
+# PROTECCION DE CREDENCIALES
+.env
+.env.local.backup
