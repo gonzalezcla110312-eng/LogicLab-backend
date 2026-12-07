@@ -1,4 +1,4 @@
-name: Despliegue Backend MANGATA - Azure
+﻿name: Despliegue Backend MANGATA - Azure
 
 on:
   push:
@@ -22,12 +22,27 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24.x'
+          cache: npm
 
       - name: Instalar dependencias
-        run: npm ci --omit=dev
+        run: npm ci --include=dev
 
-      - name: Verificar seguridad
+      - name: Ejecutar pruebas automatizadas Jest
+        run: npm run test:coverage
+
+      - name: Guardar informe de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MANGATA-Cobertura-Jest
+          path: coverage/
+          retention-days: 30
+
+      - name: Verificar seguridad de produccion
         run: npm audit --omit=dev --audit-level=high
+
+      - name: Retirar dependencias de desarrollo
+        run: npm prune --omit=dev
 
       - name: Autenticacion OIDC en Azure
         uses: azure/login@v2
