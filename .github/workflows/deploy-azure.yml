@@ -1,0 +1,43 @@
+name: Despliegue Backend MANGATA - Azure
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+
+      - name: Instalar dependencias
+        run: npm ci --omit=dev
+
+      - name: Verificar seguridad
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Autenticacion OIDC en Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Desplegar backend MANGATA
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: mangata-backend-2026
+          package: .
