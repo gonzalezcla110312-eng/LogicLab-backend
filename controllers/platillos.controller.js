@@ -2,11 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { validationResult } from 'express-validator';
+import { guardarImagenAzure, existeImagenAzure } from '../services/azure-storage.service.js';
 import * as platillosService from '../services/platillos.service.js';
 
 const platillosUploadDir = path.resolve('uploads', 'platillos');
 
-const resolveExistingImageUrl = (imageInput) => {
+const resolveExistingImageUrl = async (imageInput) => {
   if (!imageInput || typeof imageInput !== 'string') return null;
 
   const trimmedValue = imageInput.trim();
@@ -16,7 +17,7 @@ const resolveExistingImageUrl = (imageInput) => {
   const fileName = path.basename(normalizedInput);
   const resolvedPath = path.join(platillosUploadDir, fileName);
 
-  if (!fs.existsSync(resolvedPath)) {
+  if (!fs.existsSync(resolvedPath) && !(await existeImagenAzure(fileName))) {
     throw new Error(
       `La imagen ${fileName} no existe en uploads/platillos`
     );
@@ -55,8 +56,8 @@ export const crearPlatillo = async (req, res) => {
       req.body.imagen_nombre || req.body.imagen_url || null;
 
     const imagenUrl = req.file
-      ? `/uploads/platillos/${req.file.filename}`
-      : resolveExistingImageUrl(imagenExistente);
+      ? await guardarImagenAzure(req.file)
+      : await resolveExistingImageUrl(imagenExistente);
 
     const nuevo = await platillosService.crearPlatillo({
       nombre: req.body.nombre,
@@ -106,9 +107,9 @@ export const actualizarPlatillo = async (req, res) => {
       req.body.imagen_nombre || req.body.imagen_url || null;
 
     const imagenUrl = req.file
-      ? `/uploads/platillos/${req.file.filename}`
+      ? await guardarImagenAzure(req.file)
       : imagenExistente
-        ? resolveExistingImageUrl(imagenExistente)
+        ? await resolveExistingImageUrl(imagenExistente)
         : anterior.imagen_url;
 
     const actualizado = await platillosService.actualizarPlatillo(id, {

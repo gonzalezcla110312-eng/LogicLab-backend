@@ -1,4 +1,6 @@
 import express from 'express';
+import { pipeline } from 'node:stream/promises';
+import { obtenerImagenAzure } from './services/azure-storage.service.js';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import swaggerUi from 'swagger-ui-express';
@@ -23,6 +25,40 @@ const allowedOrigin = process.env.CORS_ORIGIN || '*';
 app.use(cors({ origin: allowedOrigin }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.get('/uploads/platillos/:nombre', async (req, res, next) => {
+  try {
+    const imagen = await obtenerImagenAzure(req.params.nombre);
+
+    if (!imagen) {
+      return next();
+    }
+
+    res.setHeader(
+      'Content-Type',
+      imagen.contentType || 'application/octet-stream'
+    );
+
+    if (imagen.contentLength !== undefined) {
+      res.setHeader('Content-Length', imagen.contentLength);
+    }
+
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+
+    await pipeline(imagen.readableStreamBody, res);
+  } catch (error) {
+    console.error('Error consultando Azure Blob Storage:', error.message);
+
+    if (res.headersSent) {
+      return res.destroy(error);
+    }
+
+    return res.status(502).json({
+      exito: false,
+      error: 'No se pudo recuperar la imagen'
+    });
+  }
+});
+
 app.use('/uploads', express.static('uploads'));
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.get('/api-docs.json', (_req, res) => {

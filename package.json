@@ -21,6 +21,8 @@
   "license": "ISC",
   "description": "API REST de Restaurante con Express y MySQL",
   "dependencies": {
+    "@azure/identity": "^4.14.1",
+    "@azure/storage-blob": "^12.34.0",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.3.1",
