@@ -6,7 +6,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "jsonserver": "npx json-server --watch db.json -m ./node_modules/json-server-auth"
+    "jsonserver": "npx json-server --watch db.json -m ./node_modules/json-server-auth",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
+    "test:coverage": "npm test -- --coverage",
+    "test:watch": "npm test -- --watch"
   },
   "keywords": [
     "API",
@@ -30,8 +33,10 @@
     "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
+    "jest": "^30.5.2",
     "json-server": "^0.17.4",
     "json-server-auth": "^2.1.0",
-    "nodemon": "^3.0.1"
+    "nodemon": "^3.0.1",
+    "supertest": "^7.3.2"
   }
 }

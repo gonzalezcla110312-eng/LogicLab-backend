@@ -34,3 +34,6 @@ docker-compose.yml
 # PROTECCION DE CREDENCIALES
 .env
 .env.local.backup
+# Archivos generados por Jest
+coverage/
+evidencias-jest/
