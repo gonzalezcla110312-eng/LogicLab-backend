@@ -28,7 +28,7 @@ Actualmente el backend cuenta con módulos para:
 
 | Requisito | Versión recomendada | Nota |
 |---|---:|---|
-| Node.js | 18 o superior | Compatible con el stack actual |
+| Node.js | 24 LTS | Compatible con el stack actual |
 | npm | 9 o superior | Incluido con Node.js |
 | Docker | Última versión estable | Para levantar MySQL |
 | MySQL | 8.0 | Se ejecuta en contenedor |
@@ -40,7 +40,7 @@ Actualmente el backend cuenta con módulos para:
 
 | Tecnología | Uso | Versión |
 |---|---|---:|
-| Node.js | Runtime del backend | 18+ |
+| Node.js | Runtime del backend | 24 LTS |
 | Express | Framework HTTP | `^4.18.2` |
 | MySQL2 | Cliente para MySQL | `^3.6.5` |
 | dotenv | Variables de entorno | `^16.3.1` |
@@ -191,7 +191,7 @@ Entre las operaciones disponibles se encuentran:
 - Activación de usuarios.
 - Inactivación de usuarios.
 - Validación de credenciales.
-- Protección de información mediante contraseñas cifradas.
+- Protección de información mediante contraseñas protegidas mediante hash.
 
 Las contraseñas se almacenan utilizando `bcryptjs`.
 
@@ -247,10 +247,10 @@ Las operaciones incluyen:
 - Gestión de imágenes.
 - Disponibilidad de platillos.
 
-Los archivos subidos para los platillos se almacenan en la carpeta:
+En desarrollo sin configuración Azure, las imágenes se almacenan localmente. En producción se utiliza Azure Blob Storage; la ruta pública sigue siendo:
 
 ```text
-uploads/
+/uploads/platillos/<nombre>
 ```
 
 ---
@@ -418,7 +418,7 @@ El módulo de reservaciones utiliza la información de las mesas disponibles par
 
 El backend utiliza **MySQL** como sistema de gestión de base de datos.
 
-La base de datos principal utilizada por el proyecto es:
+La base local puede configurarse mediante DB_NAME. En Azure se utiliza logiclab_migracion. Nombre histórico local:
 
 ```text
 LogicLab
@@ -426,7 +426,7 @@ LogicLab
 
 La estructura de la base de datos se encuentra definida mediante los archivos SQL del proyecto.
 
-El backend realiza la conexión con MySQL y ejecuta el proceso de inicialización correspondiente.
+La inicialización automática depende de DB_AUTO_INIT; en producción se mantiene deshabilitada para preservar el esquema migrado.
 
 ---
 
@@ -629,8 +629,8 @@ Ejemplo de login:
 
 ```json
 {
-  "email": "Admin@gmail.com",
-  "password": "123456"
+  "email": "usuario@example.com",
+  "password": "<contraseña asignada>"
 }
 ```
 
@@ -646,17 +646,17 @@ Durante el desarrollo local, la comunicación puede utilizar:
 
 ```text
 Frontend
-http://192.168.80.25:5173/
+http://IP_DEL_EQUIPO:5173/
 
         ↓
 
 Backend
-http://192.168.80.25:3001/
+http://IP_DEL_EQUIPO:3001/
 
         ↓
 
 API
-http://192.168.80.25:3001/api
+http://IP_DEL_EQUIPO:3001/api
 
         ↓
 
@@ -689,13 +689,13 @@ MySQL
 Durante el desarrollo local, el frontend utilizado por la aplicación móvil es:
 
 ```text
-http://192.168.80.25:5173/
+http://IP_DEL_EQUIPO:5173/
 ```
 
 El backend utilizado por el frontend es:
 
 ```text
-http://192.168.80.25:3001/
+http://IP_DEL_EQUIPO:3001/
 ```
 
 ---
@@ -897,3 +897,57 @@ Flutter
 # 📄 Licencia
 
 Proyecto académico y de desarrollo interno.
+## Infraestructura y almacenamiento persistente
+
+Azure App Service Linux con Node.js 24 LTS, Azure Database for MySQL con TLS y Azure Blob Storage. Cuenta mangataimagenes2026, contenedor privado platillos. El backend usa identidad administrada y rol Storage Blob Data Contributor en el contenedor. MySQL conserva imagen_url; el backend sirve la imagen por /uploads/platillos/. No es necesario volver a cargar imágenes tras desplegar.
+
+Variables adicionales de producción (configurar en App Service, nunca publicar secretos):
+
+```env
+DB_NAME=logiclab_migracion
+DB_SSL=true
+DB_AUTO_INIT=false
+NODE_ENV=production
+AZURE_STORAGE_ACCOUNT_NAME=mangataimagenes2026
+AZURE_STORAGE_CONTAINER_NAME=platillos
+```
+
+Configurar DB_HOST, DB_USER, DB_PASSWORD, DB_PORT y JWT_SECRET con valores autorizados. Azure asigna PORT. Para desarrollo local usar .env.example, npm ci --include=dev y una base de pruebas; Docker es opcional si ya existe MySQL.
+
+## Pruebas y calidad
+
+```powershell
+npm ci --include=dev
+npm run test:coverage
+npm audit --omit=dev
+```
+
+Evidencia histórica: 542 pruebas Jest en 21 suites; cobertura de líneas 99,75 % antes de integrar Blob Storage. 37 aserciones Postman exitosas contra Azure. No extrapolar esa cobertura al código nuevo. El workflow ejecuta pruebas y publica el reporte de cobertura como artefacto.
+
+## PQRSF y acceso público
+
+GET /api/pqrs/tipos consulta los tipos de solicitudes. El portal público permite consultar el menú y registrar PQRSF sin iniciar sesión. El personal autorizado gestiona las solicitudes. Se detectaron tipos duplicados por diferencias de mayúsculas; su normalización requiere preservar las referencias existentes.
+
+## Despliegue y diagnóstico en Azure
+
+El flujo GitHub Actions publica los cambios de main. Antes de subir cambios, revisar git status y git diff; añadir únicamente los archivos necesarios, crear un commit y ejecutar git push origin main. Para redesplegar el mismo commit: Actions → última ejecución correcta → Re-run all jobs → Re-run jobs. Verificar Success y luego probar el aplicativo; el éxito del workflow no garantiza la salud de la API.
+
+```powershell
+$base = "https://mangata-backend-2026-cyhyfkfteteqe5ef.chilecentral-01.azurewebsites.net"
+curl.exe --max-time 60 -i "$base/"
+curl.exe --max-time 60 -i "$base/api/platillos"
+curl.exe --max-time 60 -i "$base/api/pqrs/tipos"
+```
+
+Si hay timeout, revisar App Service → Supervisión → Secuencia de registro y la conexión MySQL. No recrear recursos ni restaurar datos sin diagnóstico. El plan gratuito puede experimentar demoras de arranque. El 9 de diciembre de 2026 las tres rutas respondieron HTTP 200 tras un timeout inicial; la causa exacta no se confirmó.
+
+## Accesos y documentación
+
+- [Aplicativo completo](https://mangata-frontend-2026.azurewebsites.net/)
+- [Portal público: menú y PQRSF](https://mangata-frontend-2026.azurewebsites.net/?cliente=1)
+- [API REST](https://mangata-backend-2026-cyhyfkfteteqe5ef.chilecentral-01.azurewebsites.net/)
+- [Swagger](https://mangata-backend-2026-cyhyfkfteteqe5ef.chilecentral-01.azurewebsites.net/api-docs)
+- [Proyecto académico](https://github.com/gonzalezcla110312-eng/Proyecto-Mangata)
+- [Backend](https://github.com/gonzalezcla110312-eng/LogicLab-backend) · [Frontend](https://github.com/gonzalezcla110312-eng/LogicLab-frontend) · [Flutter](https://github.com/gonzalezcla110312-eng/LogicLab-Movil-Flutter)
+
+**Aprendiz:** Claus Mauricio González Avella — SENA, ADSO, ficha 3278643.
