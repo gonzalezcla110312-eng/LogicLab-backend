@@ -33,15 +33,19 @@ export const swaggerSpec = {
   openapi: '3.0.3',
 
   info: {
-    title: 'API REST del Restaurante',
+    title: 'MANGATA - API REST del Restaurante',
     version: '3.0.0',
-    description: 'Documentacion de la API de LogicLab para la gestion del restaurante.'
+    description: 'Documentación oficial de la API REST del sistema de gestión integral de restaurantes MANGATA. Proyecto formativo SENA - ADSO - Ficha 3278643.'
   },
 
   servers: [
     {
+      url: 'https://mangata-backend-2026-cyhyfkfteteqe5ef.chilecentral-01.azurewebsites.net',
+      description: 'Servidor de producción - Microsoft Azure'
+    },
+    {
       url: 'http://localhost:3001',
-      description: 'Servidor local'
+      description: 'Servidor local - Desarrollo'
     }
   ],
 
@@ -785,7 +789,7 @@ export const swaggerSpec = {
             type: 'string',
             format: 'password',
             minLength: 6,
-            example: 'TuContraseña'
+            example: 'TuContrasena'
           }
         }
       },
@@ -1066,3 +1070,4 @@ export const swaggerSpec = {
 };
 
 export default swaggerSpec;
+
